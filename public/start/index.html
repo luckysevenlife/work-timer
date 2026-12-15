@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free Work Timer</title>
+<meta name="description" content="Get your free Work Timer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Poppins,Arial,sans-serif;color:#111;background:#fff}
+  main{max-width:980px;margin:0 auto;padding:32px 20px 0;text-align:center}
+  h1{font-size:clamp(30px,5vw,46px);line-height:1.15;font-weight:700;margin:12px auto 20px;max-width:820px}
+  .hero{display:block;width:100%;max-width:460px;margin:0 auto 40px;border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+  form{max-width:360px;margin:0 auto;border:1px solid #bbb;border-radius:12px;padding:22px 18px 16px;text-align:left}
+  form p{margin:0 0 16px;font-size:18px;font-weight:600}
+  input{width:100%;padding:12px 10px;margin:0 0 12px;border:1px solid #ccc;border-radius:6px;background:#eee;font:inherit;font-size:14px}
+  input::placeholder{text-transform:uppercase;color:#888}
+  button{display:block;width:85%;margin:14px auto 10px;padding:14px;border:0;border-radius:30px;background:#111;color:#fff;font:inherit;font-weight:700;font-size:15px;letter-spacing:.5px;cursor:pointer}
+  button:disabled{opacity:.5;cursor:default}
+  .note{text-align:center;font-size:12px;margin:0}
+  .err{color:#111;font-weight:600;text-align:center;font-size:13px;min-height:1em;margin:6px 0 0}
+  .perk{display:flex;justify-content:center;align-items:center;gap:8px;font-weight:600;font-size:16px;margin:18px 0 0}
+  .perk:before{content:"\2726";color:#555}
+  .quote{background:#f2f2f2;margin-top:28px;padding:24px 20px}
+  .quote div{max-width:760px;margin:0 auto;display:flex;gap:20px;align-items:center;text-align:left}
+  .quote img{width:150px;border-radius:6px;flex:none}
+  .quote p{font-style:italic;color:#666;margin:0}
+  .quote b{display:block;margin-top:6px;color:#555}
+  footer{background:#111;color:#bbb;font-size:12px;text-align:center;padding:28px 20px}
+  footer a{color:#fff;margin:0 8px}
+  @media(max-width:600px){.quote div{flex-direction:column;text-align:center}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Get Your Free Work Timer... Instantly.</h1>
+  <img class="hero" src="/landing/hero.png" alt="The Work Timer">
+  <form id="f" novalidate>
+    <p>What’s your <strong>name?</strong></p>
+    <input id="name" name="name" placeholder="First name" autocomplete="given-name" required>
+    <input id="email" name="email" type="email" placeholder="Email" autocomplete="email" required>
+    <button id="go" type="submit">LET’S START</button>
+    <p class="note">Free. Takes about 10 seconds.</p>
+    <p class="err" id="err"></p>
+  </form>
+  <p class="perk">Get Your Timer Instantly</p>
+</main>
+<section class="quote"><div>
+  <img src="/landing/hero.png" alt="">
+  <p>“I built this timer to track my work hours. I use it every single day.”<b>– Lucky Seven</b></p>
+</div></section>
+<footer>
+  <p>© 2026 Lucky Seven. All rights reserved.</p>
+</footer>
+<script>
+const f=document.getElementById('f'),go=document.getElementById('go'),err=document.getElementById('err');
+f.addEventListener('submit',async e=>{
+  e.preventDefault();err.textContent='';
+  const name=f.name.value.trim(),email=f.email.value.trim();
+  if(!/[a-z]/i.test(name)){err.textContent='Type your first name.';return}
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){err.textContent='Type a real email.';return}
+  go.disabled=true;go.textContent='ONE SEC...';
+  try{
+    const r=await fetch('/api/signup',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name,email})});
+    const j=await r.json();
+    if(!r.ok||!j.code)throw 0;
+    location.href='/?code='+encodeURIComponent(j.code)+'&welcome=1';
+  }catch(_){err.textContent='Something went wrong. Try again.';go.disabled=false;go.textContent='LET’S START'}
+});
+</script>
+</body>
+</html>

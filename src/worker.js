@@ -4,6 +4,7 @@
 //   POST /api/claim        { name, data? }  -> { code }          makes a new code like Mike4821
 //   GET  /api/data?code=X                   -> { code, data }
 //   PUT  /api/data?code=X  <json>           -> { ok: true, data }   merges into what's saved, returns the result
+//   POST /api/signup       { name, email }  -> { code }          /start page: new code + Kit subscriber (needs KIT_API_KEY, KIT_FORM_ID)
 //
 // Needs a D1 database bound with the variable name DB (see wrangler.jsonc).
 
@@ -108,6 +109,46 @@ async function api(request, env, url) {
         if (r.meta && r.meta.changes === 1) return json({ code: display });
       }
       return json({ error: 'try_again' }, 503);
+    }
+
+    // The /start landing page: makes a login like Mike4821, adds the person to Kit with that login
+    // in the custom field timer_account, subscribes them to the landing-page form (Kit's welcome
+    // automation starts from that), and returns the login so the page can open the timer with it.
+    if (route === 'signup' && method === 'POST') {
+      const body = await request.json().catch(() => null);
+      const email = String((body && body.email) || '').trim().toLowerCase();
+      const letters = String((body && body.name) || '').replace(/[^a-z]/gi, '').slice(0, 12);
+      if (!letters || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 254) return json({ error: 'bad_input' }, 400);
+      const name = letters[0].toUpperCase() + letters.slice(1).toLowerCase();
+      const now = Date.now();
+      let code = null;
+      for (let i = 0; i < 25 && !code; i++) {
+        const display = name + fourDigits();
+        const r = await db
+          .prepare('INSERT OR IGNORE INTO users (code, display, data, updated, created) VALUES (?, ?, ?, ?, ?)')
+          .bind(display.toLowerCase(), display, '{}', now, now)
+          .run();
+        if (r.meta && r.meta.changes === 1) code = display;
+      }
+      if (!code) return json({ error: 'try_again' }, 503);
+      if (env.KIT_API_KEY && env.KIT_FORM_ID) {
+        const kit = async (path, payload) => {
+          try {
+            const r = await fetch('https://api.kit.com/v4/' + path, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json', accept: 'application/json', 'X-Kit-Api-Key': env.KIT_API_KEY },
+              body: JSON.stringify(payload),
+            });
+            if (!r.ok) console.error('kit', path, r.status, (await r.text()).slice(0, 300));
+          } catch (e) { console.error('kit', path, String(e)); }
+        };
+        // Field first, then the form, so the welcome email already has their login in it.
+        await kit('subscribers', { email_address: email, first_name: name, fields: { timer_account: code } });
+        await kit('forms/' + env.KIT_FORM_ID + '/subscribers', { email_address: email });
+      } else {
+        console.error('kit not configured: KIT_API_KEY or KIT_FORM_ID missing');
+      }
+      return json({ code });
     }
 
     if (route === 'data') {

@@ -848,10 +848,36 @@ document.addEventListener('keyup', (e) => {
   if (e.code === 'Space' && !veil && !isTyping(e.target) && currentView() === 'timer') e.preventDefault();
 });
 
+// A link like /?code=Mike4821 (the /start page sends people here) logs in with that code,
+// same as typing it in the box, then the code is taken out of the address bar.
+const params = new URLSearchParams(location.search);
+const urlCode = String(params.get('code') || '').trim();
+const welcome = params.get('welcome') === '1';
+if (params.has('code') || params.has('welcome')) {
+  params.delete('code'); params.delete('welcome');
+  const rest = params.toString();
+  history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
+}
+const linkLogin = /^[a-z]{1,12}\d{4}$/i.test(urlCode) && (!S.code || S.code.toLowerCase() !== urlCode.toLowerCase());
+
 render();
 setInterval(tick, 250);
 setInterval(() => { if (S.code && document.visibilityState === 'visible') syncNow(); }, POLL);
-if (S.code) {
+if (linkLogin) {
+  (async () => {
+    if (S.code) {
+      // Logged in as someone else on this device: save their data online first, then switch.
+      if (S.run) stop();
+      clearTimeout(syncT); syncT = null;
+      try { await push(); } catch (e) { return toast(`Couldn't switch logins right now. Type ${urlCode} in the box to log in.`); }
+      S = fresh();
+      save();
+    }
+    await loadCode(urlCode, toast);
+    if (welcome && S.code) codeModal();
+    checkAway(Date.now());
+  })();
+} else if (S.code) {
   returning = true;
   within(syncNow(true), 4000).then(() => { returning = false; render(); checkAway(Date.now()); });
 } else {

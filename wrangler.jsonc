@@ -5,6 +5,8 @@
   "compatibility_date": "2026-10-01",
   // The site: plain files, served as they are.
   "assets": { "directory": "./public", "binding": "ASSETS" },
+  // Kit form on the /start page (the Kit API key is a secret: wrangler secret put KIT_API_KEY).
+  "vars": { "KIT_FORM_ID": "10334552" },
   // The database behind save codes. Cloudflare creates it on the first deploy.
   "d1_databases": [{ "binding": "DB", "database_name": "work-timer" }]
 }

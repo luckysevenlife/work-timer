@@ -10,6 +10,7 @@
 
 const MAX_BYTES = 1_500_000;
 let ready = false;
+let kitFieldReady = false; // set once Kit has the custom field timer_account
 
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -132,19 +133,33 @@ async function api(request, env, url) {
       }
       if (!code) return json({ error: 'try_again' }, 503);
       if (env.KIT_API_KEY && env.KIT_FORM_ID) {
-        const kit = async (path, payload) => {
+        const kit = async (method, path, payload) => {
           try {
             const r = await fetch('https://api.kit.com/v4/' + path, {
-              method: 'POST',
+              method,
               headers: { 'content-type': 'application/json', accept: 'application/json', 'X-Kit-Api-Key': env.KIT_API_KEY },
-              body: JSON.stringify(payload),
+              body: payload ? JSON.stringify(payload) : undefined,
             });
-            if (!r.ok) console.error('kit', path, r.status, (await r.text()).slice(0, 300));
-          } catch (e) { console.error('kit', path, String(e)); }
+            const text = await r.text();
+            if (!r.ok) { console.error('kit', method, path, r.status, text.slice(0, 300)); return null; }
+            try { return JSON.parse(text); } catch (e) { return {}; }
+          } catch (e) { console.error('kit', method, path, String(e)); return null; }
         };
+        // Make sure the custom field timer_account exists in Kit (made once, if missing).
+        if (!kitFieldReady) {
+          const list = await kit('GET', 'custom_fields?per_page=1000');
+          const has = list && (list.custom_fields || []).some((f) => f.key === 'timer_account');
+          if (has) kitFieldReady = true;
+          else if (list) {
+            const made = await kit('POST', 'custom_fields', { label: 'timer_account' });
+            if (made) { kitFieldReady = true; console.log('kit custom field made', made.custom_field && made.custom_field.key); }
+          }
+        }
         // Field first, then the form, so the welcome email already has their login in it.
-        await kit('subscribers', { email_address: email, first_name: name, fields: { timer_account: code } });
-        await kit('forms/' + env.KIT_FORM_ID + '/subscribers', { email_address: email });
+        const sub = await kit('POST', 'subscribers', { email_address: email, first_name: name, fields: { timer_account: code } });
+        const added = await kit('POST', 'forms/' + env.KIT_FORM_ID + '/subscribers', { email_address: email });
+        const saved = sub && sub.subscriber && sub.subscriber.fields ? sub.subscriber.fields.timer_account : null;
+        console.log('kit signup', sub && sub.subscriber ? sub.subscriber.id : 'no subscriber', 'timer_account=' + saved, added ? 'form ok' : 'form failed');
       } else {
         console.error('kit not configured: KIT_API_KEY or KIT_FORM_ID missing');
       }

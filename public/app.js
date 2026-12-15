@@ -471,7 +471,7 @@ function codeModal() {
   openModal(h('div', { class: 'modal' },
     h('h2', null, 'Your login is'),
     h('div', { class: 'bigcode' }, S.code),
-    h('p', null, 'Save it for later. It’s the only way to see your saved hours and calendar on another device.'),
+    h('p', null, 'Use it to see your saved hours and calendar on any device, I also emailed it to you.'),
     h('div', { class: 'row' },
       h('button', { class: 'btn', onclick: copyCode }, 'Copy login'),
       h('button', { class: 'btn light', onclick: closeModal }, 'Done'))));
